@@ -1,0 +1,5 @@
+module CPce {
+    header "pce.h"
+    link "pce"
+    export *
+}

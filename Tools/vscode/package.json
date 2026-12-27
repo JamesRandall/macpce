@@ -1,0 +1,59 @@
+{
+  "name": "macpce-debug",
+  "displayName": "MacPCE: PC Engine debugger",
+  "description": "Debug PC Engine and TurboGrafx-16 programs on MacPCE: breakpoints in your source, stepping forwards and backwards, registers, memory, disassembly and watchpoints.",
+  "version": "0.1.0",
+  "publisher": "AcornPlayground",
+  "license": "GPL-3.0-or-later",
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Debuggers"],
+  "keywords": ["pc engine", "turbografx-16", "huc6280", "pceas", "emulator"],
+  "main": "./extension.js",
+  "activationEvents": ["onDebugResolve:macpce", "onDebugDynamicConfigurations:macpce"],
+  "contributes": {
+    "configuration": {
+      "title": "MacPCE",
+      "properties": {
+        "macpce.server": {
+          "type": "string",
+          "default": "",
+          "description": "Where macpce-mcp is. Leave it empty to use the one in MacPCE, wherever the app is."
+        }
+      }
+    },
+    "breakpoints": [{ "language": "asm" }, { "language": "ca65" }, { "language": "6502" }, { "language": "pceas" }, { "language": "c" }],
+    "debuggers": [
+      {
+        "type": "macpce",
+        "label": "MacPCE (PC Engine)",
+        "configurationAttributes": {
+          "launch": {
+            "required": ["program"],
+            "properties": {
+              "program": { "type": "string", "description": "What to run: HuC6280 source for MacPCE's own assembler, a HuCard's ROM, or a disc's CUE, CHD or ISO." },
+              "symbols": { "type": "string", "description": "For a ROM or a disc: a .sym from PCEAS or HuC, or ca65's debugging information (.dbg), which has your source lines." },
+              "region": { "type": "string", "enum": ["auto", "america", "japan"], "default": "auto", "description": "Which console: the one the game was made for, or one you choose." },
+              "console": { "type": "string", "enum": ["auto", "pcengine", "supergrafx"], "default": "auto", "description": "A SuperGrafx has a second video chip. A disc can't say that it wants one." },
+              "stopOnEntry": { "type": "boolean", "default": false, "description": "Stop at the program's first instruction." },
+              "window": { "type": "boolean", "default": true, "description": "Run in the MacPCE window. Otherwise in a hidden console." }
+            }
+          },
+          "attach": {
+            "properties": {
+              "symbols": { "type": "string", "description": "A .sym from PCEAS or HuC, or ca65's .dbg, to take names and lines from." },
+              "stopOnEntry": { "type": "boolean", "default": false, "description": "Stop as soon as it's attached." }
+            }
+          }
+        },
+        "initialConfigurations": [
+          { "type": "macpce", "request": "launch", "name": "Run on MacPCE", "program": "${workspaceFolder}/main.asm" }
+        ],
+        "configurationSnippets": [
+          { "label": "MacPCE: Run HuC6280 source", "body": { "type": "macpce", "request": "launch", "name": "Run on MacPCE", "program": "^\"\\${workspaceFolder}/${1:main.asm}\"" } },
+          { "label": "MacPCE: Run a ROM, with symbols", "body": { "type": "macpce", "request": "launch", "name": "Run the ROM on MacPCE", "program": "^\"\\${workspaceFolder}/${1:build/game.pce}\"", "symbols": "^\"\\${workspaceFolder}/${2:build/game.sym}\"" } },
+          { "label": "MacPCE: Attach to the console in the window", "body": { "type": "macpce", "request": "attach", "name": "Attach to MacPCE" } }
+        ]
+      }
+    ]
+  }
+}
