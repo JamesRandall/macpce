@@ -94,8 +94,6 @@ The core's own tests cover stepping and going back, states, breakpoints, HuCards
 - **Against a console's own figures**, which John Brandwood measured and keeps with [HuC](https://github.com/pce-devel/huc)'s test programs: 36 of 36 times for video DMA are within 6 cycles, the furthest 4 out; 6 of 6 times at which the scroll registers are read within 2; and 38 of 38 counts of sprites on a line are right. Set `PCE_HARDWARE` to HuC's `examples/asm/elmer`.
 - **Homebrew**: the 52 HuCards and discs that come built with HuC all start and draw what we'd expect by eye, with our own System Card for the discs. (Two want a Turbo EverDrive, and say so.)
 
-No commercial games and no real System Card have been tried yet, and neither the picture nor the sound has been compared with a real console's.
-
 ## What it doesn't do yet
 
 - The free System Card's missing calls, above. Games with music from the card's own player are silent in it, if they start.
