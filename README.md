@@ -108,3 +108,11 @@ The core's own tests cover stepping and going back, states, breakpoints, HuCards
 To the authors of [SingleStepTests](https://github.com/SingleStepTests); to John Brandwood and the others who look after HuC and PCEAS, for their test programs and what they've found out; to Dave Shadoff, for measuring the drive; to zeograd, for the System Card's documentation; and to [Mesen](https://github.com/SourMesen/Mesen2)'s authors, whose source answered questions of timing that no document did. None of their code is here. Licences for what is are in `Licences/`.
 
 MacPCE is free under the GPL, version 3 or later. PC Engine, TurboGrafx-16, SuperGrafx and CD-ROM² are other people's trademarks, and they have nothing to do with this.
+
+## Licensing
+
+This project is publicly distributed under the GNU General Public License, version 3 or later.
+
+James Randall, as copyright holder, retains the right to distribute and license his original code under alternative terms, including incorporation into proprietary commercial products published under the Playable Things brand.
+
+Third-party components remain subject to their respective licences. This statement does not alter the rights granted to recipients under the GNU General Public License.
