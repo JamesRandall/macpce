@@ -1,0 +1,6 @@
+Description: PC Engine and TurboGrafx-16 emulator
+ MacPCE emulates the PC Engine, the TurboGrafx-16 and the SuperGrafx, with
+ the CD-ROM² unit and the Arcade Card. It has a game library, save states
+ and rewind, up to five controllers, a debugger that steps backwards,
+ windows that look inside the hardware, and an MCP server for AI agents
+ (macpce-mcp).

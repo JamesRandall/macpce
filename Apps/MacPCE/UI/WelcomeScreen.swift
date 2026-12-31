@@ -337,7 +337,8 @@ struct KiteDayScreen: View {
                 for y in -sun.r...sun.r { let w = Int(Double(sun.r * sun.r - y * y).squareRoot() + 0.5); dot(sun.x - w, sun.y + y, w * 2, 1, Color(red: 1, green: 0.95 - Double(y + sun.r) * 0.012, blue: 0.75 - Double(y + sun.r) * 0.02)) }
                 // Clouds, each with a flat bottom
                 for (i, cloud) in [(10, 8, 14), (52, 15, 18), (90, 5, 11), (128, 12, 15)].enumerated() {
-                    let x = (cloud.0 + 400 - Int(t * (2 + Double(i % 2)))) % 150 - 25
+                    // (Later in the hour that's below nothing, and so would % be.)
+                    let x = ((cloud.0 + 400 - Int(t * (2 + Double(i % 2)))) % 150 + 150) % 150 - 25
                     for r in 0..<4 { dot(x + (3 - r) * 2 - r % 2, cloud.1 + r, cloud.2 - (3 - r) * 4 + r, 1, .white.opacity(r == 3 ? 0.65 : 0.95)) }
                 }
                 // Hills, the near ones faster and warmer.
@@ -373,22 +374,6 @@ struct KiteDayScreen: View {
         .accessibilityElement()
         .accessibilityLabel("Two kites over the hills on a bright morning")
     }
-}
-
-/// What MacPCE shows when it opens.
-enum LaunchScreen: String, CaseIterable, Identifiable {
-    case welcome, console, library
-    var id: String { rawValue }
-    static let key = "launchScreen"
-    var title: String {
-        switch self {
-        case .welcome: "The Welcome Screen"
-        case .console: "The Console"
-        case .library: "The Game Library"
-        }
-    }
-    static var preference: LaunchScreen { AppSettings.store.string(forKey: key).flatMap(LaunchScreen.init) ?? .welcome }
-    nonisolated static let atLaunch: LaunchScreen = AppSettings.store.string(forKey: key).flatMap(LaunchScreen.init) ?? .welcome
 }
 
 /// With the welcome screen as the opening screen, MacPCE's a place to

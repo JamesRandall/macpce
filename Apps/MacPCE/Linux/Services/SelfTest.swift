@@ -1,0 +1,345 @@
+import PceKit
+import CGtk
+import Foundation
+
+/// With MACPCE_SELFTEST set to a folder, the app goes through its own
+/// windows with the programs that come with it, saves a picture of each
+/// there, writes results.txt, and quits. Its settings and files are its own.
+@MainActor
+enum SelfTest {
+    private static var lines: [String] = []
+    private static var folder: URL { AppSettings.selfTestFolder! }
+
+    private static func check(_ what: String, _ ok: Bool, _ detail: String = "") {
+        lines.append("\(ok ? "pass" : "FAIL")  \(what)\(detail.isEmpty ? "" : "  (\(detail))")")
+        try? lines.joined(separator: "\n").write(to: folder.appendingPathComponent("results.txt"), atomically: true, encoding: .utf8)
+    }
+    private static func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+    private static func until(_ s: Double, _ f: () -> Bool) async -> Bool {
+        let end = Date().addingTimeInterval(s)
+        while Date() < end { if f() { return true }; await wait(0.05) }
+        return f()
+    }
+    private static func shoot(_ id: Windows.ID, as name: String? = nil) async {
+        guard let w = Windows.existing(id) else { return check("window \(id.rawValue)", false) }
+        await shoot(w, as: name ?? id.rawValue)
+    }
+    private static func shoot(_ w: Widget, as name: String) async {
+        let u = folder.appendingPathComponent("\(name).png")
+        await Capture.writeAfterPaint(w, to: u.path)
+        let size = (try? FileManager.default.attributesOfItem(atPath: u.path)[.size] as? Int) ?? 0
+        check("window \(name)", size > 2000, "\(w.width)x\(w.height), \(size) bytes")
+    }
+
+    static func start() {
+        // (Its windows may well be behind somebody's.)
+        let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Testing")
+        Task {
+            await run()
+            ProcessInfo.processInfo.endActivity(activity)
+            check("finished", true)
+            Application.shared.quit()
+        }
+    }
+
+    private static func run() async {
+        await wait(1.5)
+        let m = Machine.shared
+        check("opens", Windows.existing(.welcome)?.isVisible == true)
+        await shoot(.welcome)
+        guard let hello = Included.all[0].url, let lake = Included.all[1].url, let firefly = Included.all[2].url else { return check("the programs that come with it", false) }
+        Windows.open(.console)
+        await wait(1)
+        check("nothing's in it", !m.isOn)
+        await shoot(.console, as: "console-empty")
+
+        m.open(hello)
+        check("no error opening", m.error == nil, m.error ?? "")
+        check("switched on", m.isOn)
+        guard let h = m.host else { return }
+        check("runs", await until(5) { Double(h.published.now) > h.hz })
+        await wait(3)
+        check("at the right speed", abs(h.published.speed - 1) < 0.05, "\(h.published.speed)")
+        m.toggleSpeed()
+        await wait(2)
+        check("full speed is faster", h.published.speed > 2, "\(h.published.speed)")
+        m.toggleSpeed()
+        check("a picture", Set(h.published.picture.pixels).count > 8, "\(Set(h.published.picture.pixels).count) colours")
+        check("and it's what's in the window", Set(shown()).count > 8)
+        if let i = m.renderer?.image(width: 960, height: 735), let png = i.png { try? png.write(to: folder.appendingPathComponent("television.png")) }
+        await shoot(.console)
+
+        // Input reaches it.
+        let pads = { () async -> [JSON] in ((try? await h.answer { $0.object("hardware")["pads"] as? [JSON] }) ?? nil) ?? [] }
+        _ = InputCenter.shared.key(6, down: true)
+        await wait(0.2)
+        var held = await pads().first?["buttons"] as? [String] ?? []
+        check("a key is a button", held == ["ii"], held.joined(separator: ","))
+        InputCenter.shared.releaseKeys()
+        AppSettings.shared.ports[0] = .mouse
+        InputCenter.shared.mouse(.mouseLeft, down: true)
+        InputCenter.shared.mouseMoved(dx: 30, dy: -10)
+        await wait(0.2)
+        let one = await pads().first ?? [:]
+        held = one["buttons"] as? [String] ?? []
+        check("a mouse can be plugged in", one["kind"] as? String == "mouse" && held == ["left"], "\(one)")
+        InputCenter.shared.releaseKeys()
+        AppSettings.shared.ports[0] = .pad
+        InputCenter.shared.update()
+
+        m.pause()
+        await wait(0.1)
+        let at = h.published.now
+        await wait(0.3)
+        check("pauses", h.published.now == at)
+        m.quickSave()
+        check("saves a state", FileManager.default.fileExists(atPath: m.quickURL(1).path), m.error ?? "")
+        m.resume()
+        await wait(1)
+        m.pause()
+        m.quickLoad()
+        await wait(0.2)
+        check("loads a state", h.published.now == at, "\(h.published.now) and \(at)")
+        m.resume()
+        await wait(2)
+        let before = h.published.now
+        m.rewind(1)
+        await wait(0.1)
+        check("rewinds", h.published.now < before)
+        m.showingTimeline = true
+        await wait(1)
+        check("the timeline holds it still", m.paused)
+        await shoot(.console, as: "console-timeline")
+        m.showingTimeline = false
+        m.resume()
+
+        m.toggleRecording()
+        await wait(1.5)
+        let movie = m.recording
+        m.toggleRecording()
+        await wait(1.5)
+        let size = movie.flatMap { try? FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? Int } ?? 0
+        check("records a movie", size > 10_000, "\(size) bytes")
+        m.screenshot()
+        check("no error so far", m.error == nil, m.error ?? "")
+
+        await debugger()
+
+        // The windows that look inside go on to the next game too.
+        for w in [Windows.ID.video, .chips, .debugger] { Windows.open(w) }
+        var stuck = "", waiting = "", television = "", debugging = ""
+        for i in 1...10 {
+            let u = i % 2 == 1 ? lake : hello, old = m.host
+            m.open(u)
+            // The last one doesn't leave anybody waiting.
+            var refused = false
+            Task { do { _ = try await old?.answer { $0.now } } catch { refused = true } }
+            if !(await until(2) { refused }) { waiting += " \(i)" }
+            if !(await until(2) { m.host != nil && VideoWindow.answered === m.host }) { stuck += " \(i)" }
+            if !(await until(2) { m.host != nil && m.renderer?.drawn === m.host }) { television += " \(i)" }
+            if !(await until(2) { m.debugger.answered === m.host }) { debugging += " \(i)" }
+            await wait(0.02 * Double(i % 7))
+        }
+        check("the television goes on to the next game", television.isEmpty, television)
+        check("a console that's been switched off says so", waiting.isEmpty, waiting)
+        check("so does video memory", stuck.isEmpty, stuck)
+        check("and the debugger", debugging.isEmpty, debugging)
+        for w in [Windows.ID.debugger, .video, .chips] { Windows.dismiss(w) }
+
+        // Another game, and what one keeps.
+        m.open(lake)
+        check("another game", m.isOn && m.cartridge?.url == lake && m.error == nil, m.error ?? "")
+        await wait(2)
+        check("is what's in the window", m.host?.published.picture.pixels.isEmpty == false && m.title == "Lake", m.title)
+        await shoot(.console, as: "console-lake")
+        await tabs([("hardware lake", ChipsWindow.make(.raster))])
+        m.open(firefly)
+        await wait(2.5)
+        await shoot(.console, as: "console-game")
+        // Playing it: a good score, the last life, and nothing done to save it.
+        let srm = m.ramURL(firefly)
+        _ = InputCenter.shared.key(36, down: true)
+        await wait(0.3)
+        InputCenter.shared.releaseKeys()
+        let playing = await value("b[Playing_]")
+        check("a game begins", playing != 0)
+        await wait(0.5)
+        for (n, v) in [("Score", 0x70), ("Score+1", 0x43), ("Lives", 1), ("Safe", 0)] { m.host?.send { _ = try? $0.command("poke", ["address": n, "value": v, "size": 1]) } }
+        m.toggleSpeed()
+        check("what it saves is written", await until(20) { (try? Data(contentsOf: srm))?.range(of: Data("FIREFLY   ".utf8)) != nil }, srm.lastPathComponent)
+        m.toggleSpeed()
+        m.switchOff()
+        m.open(firefly)
+        await wait(1)
+        let best = await value("w[Best]")
+        check("and is there next time", best >= 0x4370 && best < 0x5000, String(best, radix: 16))
+        Windows.open(.cartridge)
+        await wait(0.6)
+        await shoot(.cartridge)
+
+        // Closing the window switches off; and the next one's drawn.
+        Windows.dismiss(.console)
+        check("closing the window switches off", await until(3) { !m.isOn })
+        await wait(0.5)
+        m.open(hello, resume: true)
+        await wait(1.5)
+        check("resumes where it was", Double(m.host?.published.now ?? 0) > 10 * h.hz, "\(Double(m.host?.published.now ?? 0) / h.hz) s")
+        let resumed = m.host?.published.now ?? 0
+        check("and goes on from there", await until(1.5) { Double(m.host?.published.now ?? 0) > Double(resumed) + 0.5 * h.hz })
+        check("and the window's drawn again", m.renderer?.drawn === m.host)
+        // Again, with another: what's on the screen is what's in the console.
+        Windows.dismiss(.console)
+        _ = await until(3) { !m.isOn }
+        await wait(0.5)
+        m.open(lake)
+        check("and with another game", await until(3) { m.host != nil && m.renderer?.drawn === m.host })
+        m.open(hello)
+        await wait(0.5)
+
+        // What it won't take.
+        let bad = folder.appendingPathComponent("Bad.pce")
+        try? Data(count: 100).write(to: bad)
+        m.open(bad)
+        check("a file that isn't one is turned down", m.error != nil && m.cartridge?.url == hello, m.error ?? "")
+        m.error = nil
+
+        // The library.
+        let rom = folder.appendingPathComponent("Pce Test (Japan) [!].pce")
+        _ = try? Pce.command("build", ["path": hello.path, "to": rom.path])
+        let n = await GameLibrary.shared.add([folder])
+        check("the library finds games in a folder", n == 1 && GameLibrary.shared.games.first?.title == "Pce Test", GameLibrary.shared.games.map(\.title).joined(separator: ", "))
+        for w in [Windows.ID.library, .agentSetup, .agentLog, .whatsNew] {
+            Windows.open(w)
+            await wait(1)
+            await shoot(w)
+        }
+        await tabs([1, 2].map { ("library \(LibraryWindow.shelves[$0])", LibraryWindow.make(shelf: $0)) })
+        await disc()
+        check("no error at the end", m.error == nil, m.error ?? "")
+        m.switchOff()
+        check("switches off", !m.isOn)
+    }
+
+    private static func value(_ expression: String) async -> Int {
+        (try? await Machine.shared.host?.answer { $0.object("evaluate", ["expression": expression])["value"] as? Int }) ?? 0
+    }
+
+    /// A disc: nothing to start, and a second of a hum. The free System Card has something to say about it.
+    private static func disc() async {
+        let m = Machine.shared, at = folder.appendingPathComponent("Disc"), cue = at.appendingPathComponent("Hum.cue")
+        try? FileManager.default.createDirectory(at: at, withIntermediateDirectories: true)
+        var sound = Data()
+        for i in 0..<588 * 75 { let v = UInt16(bitPattern: Int16(sin(Double(i) * 0.03) * 8000)); for _ in 0..<2 { sound.append(UInt8(v & 255)); sound.append(UInt8(v >> 8)) } }
+        try? Data(count: 2048 * 300).write(to: at.appendingPathComponent("Hum 1.iso"))
+        try? sound.write(to: at.appendingPathComponent("Hum 2.bin"))
+        try? """
+        FILE "Hum 1.iso" BINARY
+          TRACK 01 MODE1/2048
+            INDEX 01 00:00:00
+        FILE "Hum 2.bin" BINARY
+          TRACK 02 AUDIO
+            INDEX 01 00:00:00
+        """.write(to: cue, atomically: true, encoding: .utf8)
+        m.open(cue)
+        check("a disc goes in", m.cartridge?.isDisc == true && m.error == nil, m.error ?? "")
+        check("its light comes on", await until(8) { m.reading })
+        await wait(3)
+        check("and the System Card's drawn something", Set(m.host?.published.picture.pixels ?? []).count > 3)
+        await shoot(.console, as: "console-disc")
+        await tabs([("hardware disc", ChipsWindow.make(.disc))])
+        // (Again from nothing, so that it's in front.)
+        Windows.dismiss(.cartridge)
+        await wait(0.3)
+        Windows.open(.cartridge)
+        await wait(0.6)
+        await shoot(.cartridge, as: "cartridge-disc")
+    }
+
+    /// The window's picture, small.
+    private static func shown() -> [UInt32] {
+        Machine.shared.renderer?.image(width: 320, height: 240)?.pixels ?? []
+    }
+
+    /// A menu's command, as its key would have it.
+    private static func press(_ command: String, _ key: String) {
+        let c = Commands.all.first { $0.id == command }
+        check("\(key) is \(command)’s", c?.keys.contains(key) == true)
+        g_action_group_activate_action(OpaquePointer(Application.shared.app), command, nil)
+    }
+
+    private static func debugger() async {
+        let m = Machine.shared, d = m.debugger
+        Windows.open(.debugger)
+        await wait(1)
+        m.pause()
+        await wait(0.4)
+        let pc = d.pc
+        check("the debugger has code", d.lines.count > 10 && d.lines.contains { $0.current }, "\(d.lines.count) lines")
+        check("with its source", d.lines.contains { $0.file?.hasSuffix(".asm") == true || $0.file?.hasSuffix(".inc") == true })
+        check("and registers", d.main.count == 6 && d.banks.count == 8 && d.flags.count == 8, d.flags)
+        d.step("into")
+        check("steps", await until(2) { m.paused && d.pc != pc }, hexa(d.pc))
+        let next = d.pc
+        await wait(0.3)
+        d.goBack("back")
+        check("steps back", await until(2) { d.pc == pc }, "\(hexa(d.pc)) and \(hexa(pc))")
+        await wait(0.3)
+        // By their keys' commands. (It's often in a loop of two instructions, where the one before is the one after: so by the time as well.)
+        let then = m.host?.published.now ?? 0
+        press("step-into", "F7")
+        check("F7 steps into", await until(2) { m.paused && d.pc == next && m.host?.published.now ?? 0 > then }, "\(hexa(d.pc)) and \(hexa(next))")
+        await wait(0.3)
+        press("step-back", "<Shift>F7")
+        check("and ⇧F7 back", await until(2) { m.paused && d.pc == pc && m.host?.published.now == then }, "\(hexa(d.pc)) and \(hexa(pc))")
+        await wait(0.3)
+        d.run("add_breakpoint", ["kind": "interrupt", "source": "irq1"])
+        m.resume()
+        check("stops at a breakpoint", await until(2) { m.paused && m.stopReason != nil && d.breakpoints.first?.hits ?? 0 > 0 }, m.stopReason ?? "")
+        await wait(0.4)
+        await shoot(.debugger)
+        d.run("delete_breakpoint", ["all": true])
+        check("it has memories to look at", d.spaces.count == 7, d.spaces.map(\.id).joined(separator: ", "))
+        for s in d.spaces {
+            d.space = s.id
+            check("memory: \(s.name)", await until(1) { !d.memory.isEmpty })
+        }
+        d.space = "cpu"
+        // A place in a bank is somewhere whether the processor sees it or not.
+        d.go("00:FFFE") { d.memoryTop = $0 & ~15 }
+        check("and a bank's own", await until(1) { d.memoryTop == 0x1E0_1FF0 && !d.memory.isEmpty }, hexa(d.memoryTop))
+        d.memoryTop = 0
+        await wait(0.4)
+        check("no debugger errors", d.error == nil, d.error ?? "")
+        m.resume()
+        for w in [Windows.ID.video, .chips] {
+            Windows.open(w)
+            await wait(1.2)
+            await shoot(w)
+        }
+        // The other tabs, in windows of their own.
+        await tabs(VideoWindow.Tab.allCases.map { ("video \($0.rawValue)", VideoWindow.make($0)) } + ChipsWindow.Tab.allCases.map { ("hardware \($0.rawValue)", ChipsWindow.make($0)) })
+        let colours = { Set(m.host?.published.picture.pixels ?? []).count }, all = colours()
+        for (page, name) in [("general", "settings"), ("picture", "settings Picture"), ("controllers", "settings Controllers"), ("disc", "settings CD-ROM²")] {
+            SettingsWindow.show(page)
+            await wait(0.8)
+            if let d = SettingsWindow.open { await shoot(d, as: name); d.close() } else { check("window \(name)", false) }
+            _ = await until(2) { SettingsWindow.open == nil }
+        }
+        m.hide(layers: 15)
+        await wait(0.3)
+        let few = colours()
+        check("layers can be hidden", few < all && few > 1, "\(all) colours, then \(few)")
+        m.hide(layers: 0)
+        for w in [Windows.ID.debugger, .video, .chips] { Windows.dismiss(w) }
+        await wait(0.3)
+    }
+
+    private static func tabs(_ l: [(String, Window)]) async {
+        for (name, w) in l {
+            w.present()
+            await wait(0.8)
+            await shoot(w, as: name)
+            w.close()
+        }
+    }
+}

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.accidentalfish.MacPCE</id>
+  <name>MacPCE</name>
+  <summary>A PC Engine and TurboGrafx-16 emulator</summary>
+  <developer id="com.jamesdrandall">
+    <name>James Randall</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <url type="homepage">https://github.com/JamesRandall/macpce</url>
+  <url type="bugtracker">https://github.com/JamesRandall/macpce/issues</url>
+  <launchable type="desktop-id">com.accidentalfish.MacPCE.desktop</launchable>
+  <description>
+    <p>
+      The PC Engine, the TurboGrafx-16 and the SuperGrafx, with the CD-ROM²
+      unit and the Arcade Card. It comes with three small programs of its
+      own, and plays the HuCards and discs you own.
+    </p>
+    <ul>
+      <li>A game library, with your own covers</li>
+      <li>Save states, rewind, screenshots and movies</li>
+      <li>A debugger that steps backwards, and windows that look inside the hardware</li>
+      <li>Tools for AI agents to drive the console you're watching</li>
+    </ul>
+  </description>
+  <categories>
+    <category>Game</category>
+    <category>Emulator</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>macpce</binary>
+    <mediatype>application/x-pc-engine-rom</mediatype>
+    <mediatype>application/x-cue</mediatype>
+    <mediatype>application/x-mame-chd</mediatype>
+    <mediatype>application/x-ccd</mediatype>
+  </provides>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>gamepad</control>
+  </supports>
+</component>

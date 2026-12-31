@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=MacPCE
+GenericName=PC Engine Emulator
+Comment=The PC Engine, TurboGrafx-16 and SuperGrafx: games, a library and a debugger
+Exec=@EXEC@ %U
+Icon=com.accidentalfish.MacPCE
+Terminal=false
+StartupNotify=true
+Categories=Game;Emulator;
+Keywords=PC Engine;TurboGrafx;SuperGrafx;CD-ROM²;Emulator;HuC6280;Console;
+MimeType=application/x-pc-engine-rom;application/x-cue;application/x-mame-chd;application/x-ccd;application/vnd.efi.iso;application/x-macpce-state;

@@ -1,7 +1,7 @@
 import Foundation
+import Observation
 import PceAgent
 import PceKit
-import SwiftUI
 
 /// What agents have done here.
 @MainActor @Observable

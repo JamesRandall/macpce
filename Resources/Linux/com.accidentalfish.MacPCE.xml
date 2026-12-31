@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The files MacPCE opens, for the desktop's file manager. (The HuCards' and discs' types are the desktop's own already, but for .sgx and .ccd.) -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-pc-engine-rom">
+    <comment>PC Engine ROM</comment>
+    <glob pattern="*.pce"/>
+    <glob pattern="*.sgx"/>
+  </mime-type>
+  <mime-type type="application/x-ccd">
+    <comment>CloneCD disc image</comment>
+    <generic-icon name="application-x-cd-image"/>
+    <glob pattern="*.ccd"/>
+  </mime-type>
+  <mime-type type="application/x-macpce-state">
+    <comment>MacPCE save state</comment>
+    <generic-icon name="application-x-generic"/>
+    <glob pattern="*.macpcestate"/>
+  </mime-type>
+</mime-info>
