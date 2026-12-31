@@ -36,6 +36,7 @@ enum SettingsWindow {
         return PreferencesPage {
             PreferencesGroup {
                 ComboRow("When \(App.name) opens, show", items: all.map(\.title), selected: all.firstIndex(of: LaunchScreen.preference) ?? 0) { AppSettings.store.set(all[$0].rawValue, forKey: LaunchScreen.key) }
+                Updates.row()
             }
             PreferencesGroup(title: "Console", description: "A SuperGrafx plays everything, but only five games used all of it. American games only play in an American one. Changing any of these starts the game again.") {
                 pick("Console", nil, [("auto", "Whichever the game is for"), ("pcengine", "PC Engine"), ("supergrafx", "SuperGrafx")], \.console) { m.setupChanged() }

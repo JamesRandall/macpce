@@ -62,7 +62,7 @@ In `Apps/MacPCE/Linux`:
 ## What's different from the Mac
 
 - **Shortcuts** use Ctrl where the Mac uses ⌘: Ctrl+O, Ctrl+P, and so on (menu ▸ Keyboard Shortcuts). Hardware is Ctrl+Shift+H.
-- **Updates.** There's no Sparkle: Check for Updates asks GitHub for the latest release and, if it's newer, offers its page.
+- **Updates.** There's no Sparkle, and nothing installs itself. Once a day the app asks GitHub for the latest release, and shows a notification if it's newer, which opens its page; Settings ▸ General turns that off. Check for Updates asks there and then.
 - Movies keep the picture's own shape.
 - **The console's mouse.** GTK can't hold the pointer still, so while it's captured it's followed, hidden, over the picture, and stops where that does: leave, and come back in from the other side. Esc, or going to another window, lets it go. A click with the wheel is Select.
 - The library's + adds games or a folder of them from two menu items: GTK's file dialog asks for one or the other.
